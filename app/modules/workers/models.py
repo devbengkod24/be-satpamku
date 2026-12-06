@@ -25,7 +25,6 @@ class AssignmentState(str, enum.Enum):
 
 
 class Worker(Base):
-    """Registry worker GPU (IdeaPad, Legion, atau cloud GPU)."""
 
     __tablename__ = "workers"
 
@@ -44,7 +43,6 @@ class Worker(Base):
 
 
 class CameraAssignment(Base):
-    """Penempatan kamera aktif ke worker; maksimal 1 assignment aktif per kamera."""
 
     __tablename__ = "camera_assignments"
     __table_args__ = (

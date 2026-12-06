@@ -4,7 +4,6 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """Konfigurasi utama aplikasi yang dimuat dari environment / file .env."""
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -15,6 +14,7 @@ class Settings(BaseSettings):
     APP_NAME: str = "Satpamku Control Plane"
     APP_ENV: str = "development"
     DEBUG: bool = True
+    CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
 
     DATABASE_URL: str = "postgresql+asyncpg://satpamku:satpamku_dev@localhost:5432/satpamku"
     DIRECT_DATABASE_URL: str = "postgresql+psycopg://satpamku:satpamku_dev@localhost:5432/satpamku"
@@ -44,5 +44,4 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    """Mengembalikan singleton Settings agar .env hanya dibaca sekali."""
     return Settings()

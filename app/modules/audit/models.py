@@ -9,7 +9,6 @@ from app.core.database import Base
 
 
 class AuditLog(Base):
-    """Log audit permanen (immutable) untuk setiap aksi penting admin/annotator."""
 
     __tablename__ = "audit_logs"
 

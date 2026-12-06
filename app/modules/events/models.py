@@ -15,7 +15,6 @@ class AlarmLabel(str, enum.Enum):
 
 
 class Event(Base):
-    """Rekaman alarm anomali dari AI Worker beserta feedback user & validasi resmi annotator."""
 
     __tablename__ = "events"
 

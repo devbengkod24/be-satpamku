@@ -8,16 +8,10 @@ from app.core.config import get_settings
 
 
 class Base(DeclarativeBase):
-    """Base class untuk seluruh model SQLAlchemy."""
+    pass
 
 
 def _build_asyncpg_url_and_args(raw_url: str) -> tuple[str, dict]:
-    """Menyesuaikan URL PostgreSQL Neon agar kompatibel dengan driver asyncpg maupun psycopg.
-
-    asyncpg tidak menerima query param `sslmode`/`channel_binding`, dan PgBouncer
-    pooler Neon membutuhkan `statement_cache_size=0`. Sebaliknya, psycopg3 memakai
-    `sslmode` langsung dan menolak argumen `ssl` serta `statement_cache_size`.
-    """
     parsed = urlparse(raw_url)
     if "asyncpg" not in parsed.scheme:
         return raw_url, {}
@@ -58,6 +52,5 @@ AsyncSessionLocal = async_sessionmaker(
 
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
-    """Dependency FastAPI untuk menyediakan async DB session per request."""
     async with AsyncSessionLocal() as session:
         yield session

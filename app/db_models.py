@@ -1,4 +1,3 @@
-"""Impor terpusat seluruh model ORM agar terdeteksi oleh Alembic autogenerate."""
 
 from app.core.database import Base
 from app.modules.audit.models import AuditLog

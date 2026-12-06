@@ -33,7 +33,6 @@ class PaymentStatus(str, enum.Enum):
 
 
 class Invoice(Base):
-    """Tagihan langganan user (siap mendukung Opsi B & prorata/dunning)."""
 
     __tablename__ = "invoices"
 
@@ -57,7 +56,6 @@ class Invoice(Base):
 
 
 class InvoiceItem(Base):
-    """Rincian item tagihan per kamera dan model deteksi."""
 
     __tablename__ = "invoice_items"
 
@@ -75,7 +73,6 @@ class InvoiceItem(Base):
 
 
 class Payment(Base):
-    """Catatan transaksi pembayaran (mock, manual, Midtrans, atau Xendit)."""
 
     __tablename__ = "payments"
 

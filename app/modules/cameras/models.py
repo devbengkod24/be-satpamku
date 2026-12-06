@@ -23,7 +23,6 @@ class ProposalStatus(str, enum.Enum):
 
 
 class Camera(Base):
-    """Data kamera CCTV milik user beserta konfigurasi zona, jadwal, dan status validasi."""
 
     __tablename__ = "cameras"
 
@@ -52,7 +51,6 @@ class Camera(Base):
 
 
 class CameraModel(Base):
-    """Model deteksi yang dipilih pada sebuah kamera beserta masa aktif langganan."""
 
     __tablename__ = "camera_models"
     __table_args__ = (UniqueConstraint("camera_id", "model_id", name="uq_camera_model"),)
@@ -72,7 +70,6 @@ class CameraModel(Base):
 
 
 class DetectorProposal(Base):
-    """Usulan penambahan detektor dari admin yang menunggu persetujuan pemilik kamera."""
 
     __tablename__ = "detector_proposals"
 

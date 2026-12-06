@@ -17,7 +17,6 @@ class UserRole(str, enum.Enum):
 
 
 class User(Base):
-    """Model tabel users untuk autentikasi, RBAC 4 role, dan siklus tagihan."""
 
     __tablename__ = "users"
 

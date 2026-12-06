@@ -9,7 +9,6 @@ from app.core.database import Base
 
 
 class DetectionModel(Base):
-    """Katalog fitur deteksi AI beserta harga, kebutuhan VRAM, dan threshold default."""
 
     __tablename__ = "detection_models"
 
