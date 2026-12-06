@@ -1,0 +1,67 @@
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: satpamku-redis
+    restart: unless-stopped
+    ports:
+      - '6379:6379'
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    container_name: satpamku-minio
+    restart: unless-stopped
+    ports:
+      - '9000:9000'
+      - '9001:9001'
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin}
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio_data:/data
+
+  mediamtx:
+    image: bluenviron/mediamtx:latest
+    container_name: satpamku-mediamtx
+    restart: unless-stopped
+    ports:
+      - '8554:8554' # RTSP
+      - '8889:8889' # WebRTC
+      - '8888:8888' # HLS
+      - '9997:9997' # Control API
+    environment:
+      MTX_API: 'yes'
+      MTX_APIADDRESS: ':9997'
+
+  # Opsional: jalankan dengan `docker compose --profile local-db up -d` untuk mode offline LAN tanpa Neon
+  postgres:
+    image: postgres:16-alpine
+    container_name: satpamku-postgres
+    profiles: ['local-db']
+    restart: unless-stopped
+    ports:
+      - '5432:5432'
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-satpamku}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-satpamku_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-satpamku}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-satpamku}']
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  redis_data:
+  minio_data:
+  postgres_data:

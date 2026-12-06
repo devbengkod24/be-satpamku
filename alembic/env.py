@@ -1,0 +1,54 @@
+from logging.config import fileConfig
+
+from alembic import context
+from sqlalchemy import engine_from_config, pool
+
+from app.core.config import get_settings
+from app.db_models import Base
+
+config = context.config
+
+if config.config_file_name is not None:
+    fileConfig(config.config_file_name)
+
+target_metadata = Base.metadata
+
+
+def get_direct_url() -> str:
+    """Mengambil DIRECT_DATABASE_URL untuk migrasi Alembic (tanpa PgBouncer pooler)."""
+    return get_settings().DIRECT_DATABASE_URL
+
+
+def run_migrations_offline() -> None:
+    """Menjalankan migrasi dalam mode offline (menghasilkan SQL script)."""
+    context.configure(
+        url=get_direct_url(),
+        target_metadata=target_metadata,
+        literal_binds=True,
+        dialect_opts={"paramstyle": "named"},
+    )
+    with context.begin_transaction():
+        context.run_migrations()
+
+
+def run_migrations_online() -> None:
+    """Menjalankan migrasi dalam mode online menggunakan koneksi direct."""
+    section = config.get_section(config.config_ini_section, {})
+    section["sqlalchemy.url"] = get_direct_url()
+
+    connectable = engine_from_config(
+        section,
+        prefix="sqlalchemy.",
+        poolclass=pool.NullPool,
+    )
+
+    with connectable.connect() as connection:
+        context.configure(connection=connection, target_metadata=target_metadata)
+        with context.begin_transaction():
+            context.run_migrations()
+
+
+if context.is_offline_mode():
+    run_migrations_offline()
+else:
+    run_migrations_online()
