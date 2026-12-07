@@ -3,6 +3,7 @@ import base64
 import ipaddress
 import json
 import socket
+import subprocess
 from dataclasses import dataclass
 from urllib.parse import urlparse
 
@@ -76,6 +77,10 @@ def _parse_fps(rate_str: str | None) -> float | None:
         return None
 
 
+def _run_subprocess(cmd: list[str], timeout_sec: int) -> subprocess.CompletedProcess[bytes]:
+    return subprocess.run(cmd, capture_output=True, timeout=timeout_sec, check=False)
+
+
 async def probe_rtsp_stream(rtsp_url: str, *, timeout_sec: int = 8) -> RtspProbeResult:
     ffprobe_cmd = [
         "ffprobe",
@@ -89,22 +94,17 @@ async def probe_rtsp_stream(rtsp_url: str, *, timeout_sec: int = 8) -> RtspProbe
         rtsp_url,
     ]
     try:
-        proc = await asyncio.create_subprocess_exec(
-            *ffprobe_cmd,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-        )
-        stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout_sec)
+        proc = await asyncio.to_thread(_run_subprocess, ffprobe_cmd, timeout_sec)
     except FileNotFoundError:
         return RtspProbeResult(reachable=False, error="ffprobe tidak terpasang di server.")
-    except TimeoutError:
+    except subprocess.TimeoutExpired:
         return RtspProbeResult(reachable=False, error="Timeout saat menghubungi stream RTSP.")
 
     if proc.returncode != 0:
-        err_msg = stderr.decode("utf-8", errors="ignore").strip() or "Gagal membaca stream RTSP."
+        err_msg = proc.stderr.decode("utf-8", errors="ignore").strip() or "Gagal membaca stream RTSP."
         return RtspProbeResult(reachable=False, error=err_msg)
 
-    data = json.loads(stdout.decode("utf-8", errors="ignore") or "{}")
+    data = json.loads(proc.stdout.decode("utf-8", errors="ignore") or "{}")
     video_stream = next(
         (s for s in data.get("streams", []) if s.get("codec_type") == "video"),
         None,
@@ -144,15 +144,10 @@ async def _capture_snapshot_base64(rtsp_url: str, *, timeout_sec: int) -> str | 
         "pipe:1",
     ]
     try:
-        proc = await asyncio.create_subprocess_exec(
-            *ffmpeg_cmd,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-        )
-        stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=timeout_sec)
-    except (FileNotFoundError, TimeoutError):
+        proc = await asyncio.to_thread(_run_subprocess, ffmpeg_cmd, timeout_sec)
+    except (FileNotFoundError, subprocess.TimeoutExpired):
         return None
 
-    if proc.returncode != 0 or not stdout:
+    if proc.returncode != 0 or not proc.stdout:
         return None
-    return base64.b64encode(stdout).decode("ascii")
+    return base64.b64encode(proc.stdout).decode("ascii")

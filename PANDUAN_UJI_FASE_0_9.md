@@ -2,7 +2,8 @@
 
 Panduan ini berisi langkah praktis **step-by-step** untuk menjalankan dan memverifikasi seluruh fitur **Fase 0 hingga Fase 9** di 1 laptop menggunakan **Swagger UI (`/docs`)** dan **PowerShell** (tanpa perlu Postman dan tanpa butuh GPU).
 
-> **Tip Menggunakan `/docs` (`http://127.0.0.1:8000/docs`):**
+> **Tip Menggunakan `/docs` (`http://127.0.0.1:8000/docs`) atau Postman:**
+> 0. *(Opsional)* Jika lebih nyaman memakai Postman, tinggal import [Satpamku_BE_v1.postman_collection.json](file:///d:/semester_5/Satpamku%20Bengkod/be-satpamku/postman/Satpamku_BE_v1.postman_collection.json) (sudah auto-save token & UUID).
 > 1. Seluruh endpoint API menggunakan prefix **`/api/v1`** (contoh: `/api/v1/auth/login`, `/api/v1/cameras`, `/api/v1/ws/alarms`), kecuali `GET /health` yang tetap di root.
 > 2. Jalankan `POST /api/v1/auth/login` untuk mendapatkan `access_token`.
 > 3. Klik tombol **Authorize** (ikon gembok di kanan atas), tempel tokennya, lalu klik **Authorize**.

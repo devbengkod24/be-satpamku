@@ -103,7 +103,9 @@ be-satpamku/
 │       ├── scheduler/          # Reconcile loop, Fill-First, failover, scale-down
 │       ├── users/              # Model, repository, & schema user
 │       └── workers/            # Worker registry, heartbeat sync, & assignments
-├── tests/                      # 16 automated tests (test_fase0.py .. test_fase9_hardening.py)
+├── tests/                      # 17 automated tests (test_fase0.py .. test_fase9_hardening.py)
+├── postman/
+│   └── Satpamku_BE_v1.postman_collection.json  # Collection Postman siap pakai (auto-save token & ID)
 ├── tools/
 │   ├── seed_admin.py           # CLI seed super_admin pertama
 │   ├── seed_models.py          # CLI seed 5 model deteksi awal
