@@ -20,9 +20,9 @@ from app.modules.audit.repository import AuditLogRepository
 from app.modules.audit.service import AuditLogService
 from app.modules.events.repository import EventRepository
 from app.modules.events.schemas import (
-    AnnotatorVerifyRequest,
     BulkVerifyRequest,
     EventRead,
+    EventVerifyRequest,
     UserFeedbackRequest,
 )
 from app.modules.events.service import EventService
@@ -76,7 +76,7 @@ async def list_events_admin(
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     _: User = Depends(
-        require_roles(UserRole.ANNOTATOR, UserRole.ADMIN_OPS, UserRole.SUPER_ADMIN)
+        require_roles(UserRole.ADMIN_OPS, UserRole.SUPER_ADMIN)
     ),
     service: EventService = Depends(_get_service),
 ) -> list[EventRead]:
@@ -88,9 +88,9 @@ async def list_events_admin(
 @router.patch("/admin/events/{event_id}/verify", response_model=EventRead)
 async def verify_event_admin(
     event_id: uuid.UUID,
-    payload: AnnotatorVerifyRequest,
+    payload: EventVerifyRequest,
     actor: User = Depends(
-        require_roles(UserRole.ANNOTATOR, UserRole.ADMIN_OPS, UserRole.SUPER_ADMIN)
+        require_roles(UserRole.ADMIN_OPS, UserRole.SUPER_ADMIN)
     ),
     service: EventService = Depends(_get_service),
 ) -> EventRead:
@@ -101,7 +101,7 @@ async def verify_event_admin(
 async def bulk_verify_events(
     payload: BulkVerifyRequest,
     actor: User = Depends(
-        require_roles(UserRole.ANNOTATOR, UserRole.ADMIN_OPS, UserRole.SUPER_ADMIN)
+        require_roles(UserRole.ADMIN_OPS, UserRole.SUPER_ADMIN)
     ),
     service: EventService = Depends(_get_service),
 ) -> list[EventRead]:
@@ -111,7 +111,7 @@ async def bulk_verify_events(
 @router.get("/admin/events/export-csv", response_class=PlainTextResponse)
 async def export_events_csv(
     _: User = Depends(
-        require_roles(UserRole.ANNOTATOR, UserRole.ADMIN_OPS, UserRole.SUPER_ADMIN)
+        require_roles(UserRole.ADMIN_OPS, UserRole.SUPER_ADMIN)
     ),
     service: EventService = Depends(_get_service),
 ) -> PlainTextResponse:

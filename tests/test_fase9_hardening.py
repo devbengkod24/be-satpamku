@@ -87,11 +87,11 @@ def test_camera_live_url_and_mediamtx_paths(monkeypatch) -> None:
 
     try:
         client = TestClient(app)
-        res = client.get(f"/cameras/{cam.id}/live-url")
+        res = client.get(f"/api/v1/cameras/{cam.id}/live-url")
         assert res.status_code == 200
         assert res.json()["webrtc_url"].endswith(f"/cam_{cam.id}/whep")
 
         current["user"] = other
-        assert client.get(f"/cameras/{cam.id}/live-url").status_code == 403
+        assert client.get(f"/api/v1/cameras/{cam.id}/live-url").status_code == 403
     finally:
         app.dependency_overrides.clear()

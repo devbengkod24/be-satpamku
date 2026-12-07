@@ -207,6 +207,14 @@ class BillingService:
             )
 
         now = datetime.now(UTC)
+        is_first_paid = not await self.repo.has_paid_invoice(
+            invoice.user_id, exclude_invoice_id=invoice.id
+        )
+        if is_first_paid:
+            owner = await self.repo.get_user_by_id(invoice.user_id)
+            if owner is not None:
+                owner.billing_anchor_day = min(now.day, 28)
+
         invoice.status = InvoiceStatus.PAID
         invoice.dunning_stage = DunningStage.NONE
 

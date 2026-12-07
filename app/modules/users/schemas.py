@@ -13,6 +13,6 @@ class UserRead(BaseModel):
     email: EmailStr
     full_name: str
     role: UserRole
-    billing_anchor_day: int
+    billing_anchor_day: int | None
     is_active: bool
     created_at: datetime

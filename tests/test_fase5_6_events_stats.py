@@ -116,12 +116,12 @@ def test_event_ingest_ws_routing_and_separated_hitl() -> None:
         is_active=True,
         created_at=datetime.now(UTC),
     )
-    annotator = User(
+    admin_ops = User(
         id=uuid.uuid4(),
-        email="nisa@satpamku.id",
+        email="ops@satpamku.id",
         password_hash="x",
-        full_name="Nisa",
-        role=UserRole.ANNOTATOR,
+        full_name="Admin Ops",
+        role=UserRole.ADMIN_OPS,
         billing_anchor_day=1,
         is_active=True,
         created_at=datetime.now(UTC),
@@ -144,11 +144,11 @@ def test_event_ingest_ws_routing_and_separated_hitl() -> None:
     ws_mgr = AlarmConnectionManager()
     ws_owner = DummyWS()
     ws_other = DummyWS()
-    ws_ann = DummyWS()
+    ws_ops = DummyWS()
 
     asyncio.run(ws_mgr.connect(ws_owner, owner.id, UserRole.USER))  # type: ignore[arg-type]
     asyncio.run(ws_mgr.connect(ws_other, other_user.id, UserRole.USER))  # type: ignore[arg-type]
-    asyncio.run(ws_mgr.connect(ws_ann, annotator.id, UserRole.ANNOTATOR))  # type: ignore[arg-type]
+    asyncio.run(ws_mgr.connect(ws_ops, admin_ops.id, UserRole.ADMIN_OPS))  # type: ignore[arg-type]
 
     service = EventService(
         repo,  # type: ignore[arg-type]
@@ -173,7 +173,7 @@ def test_event_ingest_ws_routing_and_separated_hitl() -> None:
     assert ingested is not None
     assert ingested.clip_url == "http://minio.local/events/clip.mp4?exp=15"
     assert len(ws_owner.sent) == 1
-    assert len(ws_ann.sent) == 1
+    assert len(ws_ops.sent) == 1
     assert len(ws_other.sent) == 0
 
     current = {"user": owner}
@@ -186,27 +186,27 @@ def test_event_ingest_ws_routing_and_separated_hitl() -> None:
 
         # 1. Owner hanya bisa isi user_feedback, tidak menyentuh verified_label
         fb_res = client.patch(
-            f"/events/{ev_id}/feedback",
+            f"/api/v1/events/{ev_id}/feedback",
             json={"feedback": "false_alarm"},
         )
         assert fb_res.status_code == 200
         assert fb_res.json()["user_feedback"] == "false_alarm"
         assert fb_res.json()["verified_label"] is None
 
-        # 2. User biasa ditolak di endpoint annotator
+        # 2. User biasa ditolak di endpoint validasi admin
         assert (
             client.patch(
-                f"/admin/events/{ev_id}/verify",
+                f"/api/v1/admin/events/{ev_id}/verify",
                 json={"verified_label": "true_alarm"},
             ).status_code
             == 403
         )
-        assert client.get("/admin/events/export-csv").status_code == 403
+        assert client.get("/api/v1/admin/events/export-csv").status_code == 403
 
-        # 3. Annotator validasi resmi & ekspor labels.csv
-        current["user"] = annotator
+        # 3. Admin Ops validasi resmi & ekspor labels.csv
+        current["user"] = admin_ops
         ver_res = client.patch(
-            f"/admin/events/{ev_id}/verify",
+            f"/api/v1/admin/events/{ev_id}/verify",
             json={
                 "verified_label": "true_alarm",
                 "true_class": "Burglary",
@@ -219,7 +219,7 @@ def test_event_ingest_ws_routing_and_separated_hitl() -> None:
         assert ver_res.json()["true_suspect_track_id"] == 4
         assert any(a.action == "event.verify" for a in audit_repo.logs)
 
-        csv_res = client.get("/admin/events/export-csv")
+        csv_res = client.get("/api/v1/admin/events/export-csv")
         assert csv_res.status_code == 200
         assert "Burglary" in csv_res.text
         assert "true_alarm" in csv_res.text

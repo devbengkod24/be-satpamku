@@ -1,5 +1,6 @@
 from app.core.database import _build_asyncpg_url_and_args
 from app.db_models import Base
+from app.main import app
 
 
 def test_neon_pooler_url_conversion() -> None:
@@ -30,3 +31,11 @@ def test_all_12_tables_registered() -> None:
         "audit_logs",
     }
     assert expected_tables.issubset(set(Base.metadata.tables.keys()))
+
+
+def test_api_v1_prefix_and_root_health() -> None:
+    schema_paths = set(app.openapi()["paths"].keys())
+    assert "/health" in schema_paths
+    assert "/api/v1/auth/login" in schema_paths
+    assert "/auth/login" not in schema_paths
+    assert "/ws/alarms" not in schema_paths

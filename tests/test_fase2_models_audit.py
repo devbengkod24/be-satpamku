@@ -95,7 +95,7 @@ def test_detection_models_crud_rbac_and_audit_logs() -> None:
 
         # 1. Super Admin buat model aktif & model nonaktif
         res_vad = client.post(
-            "/admin/models",
+            "/api/v1/admin/models",
             json={
                 "code": "vadclip",
                 "name": "VadCLIP",
@@ -110,7 +110,7 @@ def test_detection_models_crud_rbac_and_audit_logs() -> None:
         vad_id = res_vad.json()["id"]
 
         res_fire = client.post(
-            "/admin/models",
+            "/api/v1/admin/models",
             json={
                 "code": "fire",
                 "name": "Deteksi Kebakaran",
@@ -123,19 +123,19 @@ def test_detection_models_crud_rbac_and_audit_logs() -> None:
         assert res_fire.status_code == 201
 
         # 2. Tidak boleh self-reference requires_model_id
-        self_ref = client.patch(f"/admin/models/{vad_id}", json={"requires_model_id": vad_id})
+        self_ref = client.patch(f"/api/v1/admin/models/{vad_id}", json={"requires_model_id": vad_id})
         assert self_ref.status_code == 400
 
         # 3. Super Admin ubah harga & thresholds -> tercatat di audit log
         upd_price = client.patch(
-            f"/admin/models/{vad_id}",
+            f"/api/v1/admin/models/{vad_id}",
             json={"price_per_camera_monthly": "75000.00", "reason": "Penyesuaian server"},
         )
         assert upd_price.status_code == 200
         assert upd_price.json()["price_per_camera_monthly"] == "75000.00"
 
         upd_thresh = client.patch(
-            f"/admin/models/{vad_id}/thresholds",
+            f"/api/v1/admin/models/{vad_id}/thresholds",
             json={"default_config": {"anomaly_threshold": 0.62}, "reason": "Kurangi false alarm"},
         )
         assert upd_thresh.status_code == 200
@@ -143,23 +143,23 @@ def test_detection_models_crud_rbac_and_audit_logs() -> None:
 
         # 4. User biasa hanya melihat model aktif & ditolak di endpoint admin
         active_role["role"] = UserRole.USER
-        pub_models = client.get("/models")
+        pub_models = client.get("/api/v1/models")
         assert pub_models.status_code == 200
         assert [m["code"] for m in pub_models.json()] == ["vadclip"]
 
-        assert client.get("/admin/models").status_code == 403
-        assert client.post("/admin/models", json={"code": "x", "name": "X", "price_per_camera_monthly": "10"}).status_code == 403
-        assert client.get("/admin/audit-logs").status_code == 403
+        assert client.get("/api/v1/admin/models").status_code == 403
+        assert client.post("/api/v1/admin/models", json={"code": "x", "name": "X", "price_per_camera_monthly": "10"}).status_code == 403
+        assert client.get("/api/v1/admin/audit-logs").status_code == 403
 
         # 5. Admin Ops boleh lihat semua model & audit logs, tapi ditolak mengubah model/harga
         active_role["role"] = UserRole.ADMIN_OPS
-        all_models = client.get("/admin/models")
+        all_models = client.get("/api/v1/admin/models")
         assert all_models.status_code == 200
         assert len(all_models.json()) == 2
 
-        assert client.patch(f"/admin/models/{vad_id}", json={"price_per_camera_monthly": "1000.00"}).status_code == 403
+        assert client.patch(f"/api/v1/admin/models/{vad_id}", json={"price_per_camera_monthly": "1000.00"}).status_code == 403
 
-        logs_res = client.get("/admin/audit-logs")
+        logs_res = client.get("/api/v1/admin/audit-logs")
         assert logs_res.status_code == 200
         actions = [entry["action"] for entry in logs_res.json()]
         assert "model.thresholds_update" in actions

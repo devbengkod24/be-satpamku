@@ -33,7 +33,7 @@ class AlarmConnectionManager:
     async def broadcast_alarm(
         self, owner_user_id: uuid.UUID, payload: dict
     ) -> None:
-        admin_roles = {UserRole.SUPER_ADMIN, UserRole.ADMIN_OPS, UserRole.ANNOTATOR}
+        admin_roles = {UserRole.SUPER_ADMIN, UserRole.ADMIN_OPS}
         stale: list[WebSocket] = []
 
         for conn in list(self._connections):

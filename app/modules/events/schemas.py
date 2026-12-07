@@ -31,7 +31,7 @@ class UserFeedbackRequest(BaseModel):
     feedback: AlarmLabel
 
 
-class AnnotatorVerifyRequest(BaseModel):
+class EventVerifyRequest(BaseModel):
     verified_label: AlarmLabel
     true_class: str | None = None
     true_suspect_track_id: int | None = None

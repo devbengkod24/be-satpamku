@@ -12,7 +12,6 @@ from app.core.database import Base
 class UserRole(str, enum.Enum):
     SUPER_ADMIN = "super_admin"
     ADMIN_OPS = "admin_ops"
-    ANNOTATOR = "annotator"
     USER = "user"
 
 
@@ -29,7 +28,7 @@ class User(Base):
         nullable=False,
         default=UserRole.USER,
     )
-    billing_anchor_day: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    billing_anchor_day: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()

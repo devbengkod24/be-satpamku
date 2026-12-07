@@ -1,0 +1,614 @@
+{
+  "info": {
+    "name": "Satpamku BE (v1) — Fase 0-9",
+    "description": "Postman Collection lengkap untuk menguji seluruh endpoint Satpamku Control Plane (/api/v1) dengan auto-save token & ID variabel.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://127.0.0.1:8000" },
+    { "key": "api", "value": "{{base_url}}/api/v1" },
+    { "key": "admin_token", "value": "" },
+    { "key": "user_token", "value": "" },
+    { "key": "user_refresh_token", "value": "" },
+    { "key": "vadclip_id", "value": "" },
+    { "key": "suspect_id", "value": "" },
+    { "key": "zone_guard_id", "value": "" },
+    { "key": "camera_id", "value": "" },
+    { "key": "proposal_id", "value": "" },
+    { "key": "invoice_id", "value": "" },
+    { "key": "event_id", "value": "" },
+    { "key": "worker_b_id", "value": "" },
+    { "key": "worker_c_id", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "00 - System",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "01 - Auth & RBAC",
+      "item": [
+        {
+          "name": "Register User",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@satpam.id\",\n  \"password\": \"Password123!\",\n  \"full_name\": \"Budi Pelanggan\"\n}"
+            },
+            "url": "{{api}}/auth/register"
+          }
+        },
+        {
+          "name": "Login User (Auto-save user_token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.collectionVariables.set('user_token', data.access_token);",
+                  "  pm.collectionVariables.set('user_refresh_token', data.refresh_token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@satpam.id\",\n  \"password\": \"Password123!\"\n}"
+            },
+            "url": "{{api}}/auth/login"
+          }
+        },
+        {
+          "name": "Login Super Admin (Auto-save admin_token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.collectionVariables.set('admin_token', data.access_token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@satpamku.id\",\n  \"password\": \"12345678\"\n}"
+            },
+            "url": "{{api}}/auth/login"
+          }
+        },
+        {
+          "name": "Refresh User Token",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh_token\": \"{{user_refresh_token}}\"\n}"
+            },
+            "url": "{{api}}/auth/refresh"
+          }
+        },
+        {
+          "name": "Get Me (User)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{user_token}}" }],
+            "url": "{{api}}/auth/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Detection Models & Audit",
+      "item": [
+        {
+          "name": "List Active Models (User — Auto-save IDs)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  for (const m of pm.response.json()) {",
+                  "    if (m.code === 'vadclip') pm.collectionVariables.set('vadclip_id', m.id);",
+                  "    if (m.code === 'suspect_attribution') pm.collectionVariables.set('suspect_id', m.id);",
+                  "    if (m.code === 'zone_guard') pm.collectionVariables.set('zone_guard_id', m.id);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{user_token}}" }],
+            "url": "{{api}}/models"
+          }
+        },
+        {
+          "name": "List All Models (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }],
+            "url": "{{api}}/admin/models"
+          }
+        },
+        {
+          "name": "Update Model Thresholds (Super Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{admin_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"default_config\": { \"anomaly_threshold\": 0.58 },\n  \"reason\": \"Kalibrasi awal\"\n}"
+            },
+            "url": "{{api}}/admin/models/{{vadclip_id}}/thresholds"
+          }
+        },
+        {
+          "name": "List Audit Logs (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }],
+            "url": "{{api}}/admin/audit-logs"
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Cameras & Proposals",
+      "item": [
+        {
+          "name": "Create Camera (User — Auto-save camera_id)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('camera_id', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{user_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Kamera Gerbang\",\n  \"rtsp_url\": \"rtsp://admin:rahasia123@192.168.1.10:554/stream1\",\n  \"schedule\": {},\n  \"zone_config\": {}\n}"
+            },
+            "url": "{{api}}/cameras"
+          }
+        },
+        {
+          "name": "List My Cameras (User)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{user_token}}" }],
+            "url": "{{api}}/cameras"
+          }
+        },
+        {
+          "name": "Set Camera Models (User)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{user_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model_ids\": [\"{{vadclip_id}}\", \"{{suspect_id}}\"]\n}"
+            },
+            "url": "{{api}}/cameras/{{camera_id}}/models"
+          }
+        },
+        {
+          "name": "List Pending Cameras (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }],
+            "url": "{{api}}/admin/cameras?status=pending"
+          }
+        },
+        {
+          "name": "Test Camera Connection ffprobe (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }],
+            "url": "{{api}}/admin/cameras/{{camera_id}}/test"
+          }
+        },
+        {
+          "name": "Approve Camera (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{admin_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"review_note\": \"Kamera statis dan sudut pandang jelas\"\n}"
+            },
+            "url": "{{api}}/admin/cameras/{{camera_id}}/approve"
+          }
+        },
+        {
+          "name": "Create Detector Proposal (Admin — Auto-save proposal_id)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('proposal_id', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{admin_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model_id\": \"{{zone_guard_id}}\",\n  \"reason\": \"Area pagar rawan panjat\"\n}"
+            },
+            "url": "{{api}}/admin/cameras/{{camera_id}}/proposals"
+          }
+        },
+        {
+          "name": "Respond Proposal (User)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{user_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"approved\"\n}"
+            },
+            "url": "{{api}}/cameras/{{camera_id}}/proposals/{{proposal_id}}/respond"
+          }
+        },
+        {
+          "name": "Get Live WebRTC URL (User)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{user_token}}" }],
+            "url": "{{api}}/cameras/{{camera_id}}/live-url"
+          }
+        },
+        {
+          "name": "Toggle Camera On/Off (User)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{user_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"desired_on\": true\n}"
+            },
+            "url": "{{api}}/cameras/{{camera_id}}/toggle"
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Billing",
+      "item": [
+        {
+          "name": "Quote Billing (User)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{user_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"camera_ids\": [\"{{camera_id}}\"],\n  \"months\": 1\n}"
+            },
+            "url": "{{api}}/billing/quote"
+          }
+        },
+        {
+          "name": "Checkout Billing (User — Auto-save invoice_id)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('invoice_id', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{user_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"camera_ids\": [\"{{camera_id}}\"],\n  \"months\": 1\n}"
+            },
+            "url": "{{api}}/billing/checkout"
+          }
+        },
+        {
+          "name": "Mock Pay Invoice (User)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{user_token}}" }],
+            "url": "{{api}}/billing/invoices/{{invoice_id}}/mock-pay"
+          }
+        },
+        {
+          "name": "List My Invoices (User)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{user_token}}" }],
+            "url": "{{api}}/billing/invoices"
+          }
+        },
+        {
+          "name": "Manual Pay Invoice (Super Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{admin_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Verifikasi bukti transfer manual\"\n}"
+            },
+            "url": "{{api}}/admin/invoices/{{invoice_id}}/manual-pay"
+          }
+        },
+        {
+          "name": "List All Invoices (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }],
+            "url": "{{api}}/admin/invoices"
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Admin Stats & Customers",
+      "item": [
+        {
+          "name": "Get Admin Stats",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }],
+            "url": "{{api}}/admin/stats"
+          }
+        },
+        {
+          "name": "List Customers (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }],
+            "url": "{{api}}/admin/customers"
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 - Events & HITL",
+      "item": [
+        {
+          "name": "List My Events (User — Auto-save event_id)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 && pm.response.json().length > 0) {",
+                  "  pm.collectionVariables.set('event_id', pm.response.json()[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{user_token}}" }],
+            "url": "{{api}}/events"
+          }
+        },
+        {
+          "name": "Submit User Feedback (User)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{user_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"feedback\": \"false_alarm\"\n}"
+            },
+            "url": "{{api}}/events/{{event_id}}/feedback"
+          }
+        },
+        {
+          "name": "List Admin Events (Admin Ops / Super Admin)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }],
+            "url": "{{api}}/admin/events"
+          }
+        },
+        {
+          "name": "Verify Event Resmi (Admin Ops / Super Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{admin_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"verified_label\": \"true_alarm\",\n  \"true_class\": \"Burglary\",\n  \"true_suspect_track_id\": 3,\n  \"reason\": \"Terlihat memanjat pagar\"\n}"
+            },
+            "url": "{{api}}/admin/events/{{event_id}}/verify"
+          }
+        },
+        {
+          "name": "Export Dataset labels.csv (Admin Ops / Super Admin)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }],
+            "url": "{{api}}/admin/events/export-csv"
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 & 08 - Workers & Scheduler",
+      "item": [
+        {
+          "name": "Register Worker B — IdeaPad (Auto-save worker_b_id)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('worker_b_id', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{admin_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"worker-b\",\n  \"gpu_name\": \"RTX 2050\",\n  \"vram_total_mb\": 4096,\n  \"max_cameras\": 2,\n  \"priority\": 1\n}"
+            },
+            "url": "{{api}}/admin/workers"
+          }
+        },
+        {
+          "name": "Register Worker C — Legion (Auto-save worker_c_id)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('worker_c_id', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{admin_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"worker-c\",\n  \"gpu_name\": \"RTX 5060\",\n  \"vram_total_mb\": 8192,\n  \"max_cameras\": 5,\n  \"priority\": 2\n}"
+            },
+            "url": "{{api}}/admin/workers"
+          }
+        },
+        {
+          "name": "List Workers & Live Heartbeat",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }],
+            "url": "{{api}}/admin/workers"
+          }
+        },
+        {
+          "name": "List Active Assignments",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }],
+            "url": "{{api}}/admin/assignments?active_only=true"
+          }
+        },
+        {
+          "name": "Trigger Scheduler Reconcile",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }],
+            "url": "{{api}}/admin/scheduler/reconcile"
+          }
+        },
+        {
+          "name": "List Waiting Cameras",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }],
+            "url": "{{api}}/admin/scheduler/waiting"
+          }
+        }
+      ]
+    }
+  ]
+}

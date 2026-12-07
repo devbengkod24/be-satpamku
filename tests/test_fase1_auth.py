@@ -38,7 +38,7 @@ class FakeUserRepo:
             password_hash=password_hash,
             full_name=full_name.strip(),
             role=role,
-            billing_anchor_day=1,
+            billing_anchor_day=None,
             is_active=True,
             created_at=datetime.now(UTC),
         )
@@ -61,31 +61,32 @@ def test_register_login_refresh_and_me() -> None:
 
         # 1. Register user baru (role selalu user)
         res = client.post(
-            "/auth/register",
+            "/api/v1/auth/register",
             json={"email": "Budi@Example.com", "password": "Password123!", "full_name": "Budi"},
         )
         assert res.status_code == 201
         body = res.json()
         assert body["email"] == "budi@example.com"
         assert body["role"] == "user"
+        assert body["billing_anchor_day"] is None
 
         # 2. Register duplikat ditolak (409)
         dup = client.post(
-            "/auth/register",
+            "/api/v1/auth/register",
             json={"email": "budi@example.com", "password": "Password123!", "full_name": "Budi"},
         )
         assert dup.status_code == 409
 
         # 3. Login salah password ditolak (401)
         bad_login = client.post(
-            "/auth/login",
+            "/api/v1/auth/login",
             json={"email": "budi@example.com", "password": "SalahPassword"},
         )
         assert bad_login.status_code == 401
 
         # 4. Login sukses
         login_res = client.post(
-            "/auth/login",
+            "/api/v1/auth/login",
             json={"email": "budi@example.com", "password": "Password123!"},
         )
         assert login_res.status_code == 200
@@ -96,37 +97,37 @@ def test_register_login_refresh_and_me() -> None:
 
         # 5. Refresh dengan access_token harus ditolak (401)
         bad_refresh = client.post(
-            "/auth/refresh",
+            "/api/v1/auth/refresh",
             json={"refresh_token": tokens["access_token"]},
         )
         assert bad_refresh.status_code == 401
 
         # 6. Refresh dengan refresh_token sukses
         refresh_res = client.post(
-            "/auth/refresh",
+            "/api/v1/auth/refresh",
             json={"refresh_token": tokens["refresh_token"]},
         )
         assert refresh_res.status_code == 200
         assert refresh_res.json()["access_token"]
 
-        # 7. /auth/me mengembalikan profil user
-        me_res = client.get("/auth/me")
+        # 7. /api/v1/auth/me mengembalikan profil user
+        me_res = client.get("/api/v1/auth/me")
         assert me_res.status_code == 200
         assert me_res.json()["email"] == "budi@example.com"
     finally:
         app.dependency_overrides.clear()
 
 
-def test_rbac_4_roles_guard() -> None:
-    @app.get("/_test/admin-only")
-    async def _admin_only(
-        user: User = Depends(require_roles(UserRole.SUPER_ADMIN, UserRole.ADMIN_OPS)),
+def test_rbac_3_roles_guard() -> None:
+    @app.get("/_test/super-only")
+    async def _super_only(
+        user: User = Depends(require_roles(UserRole.SUPER_ADMIN)),
     ) -> dict:
         return {"role": user.role.value}
 
-    @app.get("/_test/annotator-only")
-    async def _annotator_only(
-        user: User = Depends(require_roles(UserRole.ANNOTATOR, UserRole.SUPER_ADMIN)),
+    @app.get("/_test/ops-and-super")
+    async def _ops_and_super(
+        user: User = Depends(require_roles(UserRole.ADMIN_OPS, UserRole.SUPER_ADMIN)),
     ) -> dict:
         return {"role": user.role.value}
 
@@ -148,25 +149,20 @@ def test_rbac_4_roles_guard() -> None:
     try:
         client = TestClient(app)
 
-        # User biasa ditolak di admin & annotator
+        # User biasa ditolak di kedua endpoint admin
         active_role["role"] = UserRole.USER
-        assert client.get("/_test/admin-only").status_code == 403
-        assert client.get("/_test/annotator-only").status_code == 403
+        assert client.get("/_test/super-only").status_code == 403
+        assert client.get("/_test/ops-and-super").status_code == 403
 
-        # Annotator ditolak di admin-only, diizinkan di annotator-only
-        active_role["role"] = UserRole.ANNOTATOR
-        assert client.get("/_test/admin-only").status_code == 403
-        assert client.get("/_test/annotator-only").status_code == 200
-
-        # Admin Ops diizinkan di admin-only, ditolak di annotator-only
+        # Admin Ops diizinkan di ops-and-super, ditolak di super-only
         active_role["role"] = UserRole.ADMIN_OPS
-        assert client.get("/_test/admin-only").status_code == 200
-        assert client.get("/_test/annotator-only").status_code == 403
+        assert client.get("/_test/super-only").status_code == 403
+        assert client.get("/_test/ops-and-super").status_code == 200
 
         # Super Admin diizinkan di keduanya
         active_role["role"] = UserRole.SUPER_ADMIN
-        assert client.get("/_test/admin-only").status_code == 200
-        assert client.get("/_test/annotator-only").status_code == 200
+        assert client.get("/_test/super-only").status_code == 200
+        assert client.get("/_test/ops-and-super").status_code == 200
 
         # Pastikan create_access_token menghasilkan string token valid
         token = create_access_token(str(uuid.uuid4()), UserRole.SUPER_ADMIN.value)
@@ -174,5 +170,5 @@ def test_rbac_4_roles_guard() -> None:
     finally:
         app.dependency_overrides.clear()
         app.router.routes = [
-            r for r in app.router.routes if getattr(r, "path", "") not in {"/_test/admin-only", "/_test/annotator-only"}
+            r for r in app.router.routes if getattr(r, "path", "") not in {"/_test/super-only", "/_test/ops-and-super"}
         ]

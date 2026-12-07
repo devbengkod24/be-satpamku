@@ -10,9 +10,9 @@ from app.modules.audit.service import AuditLogService
 from app.modules.events.models import AlarmLabel, Event
 from app.modules.events.repository import EventRepository
 from app.modules.events.schemas import (
-    AnnotatorVerifyRequest,
     BulkVerifyRequest,
     EventRead,
+    EventVerifyRequest,
 )
 from app.modules.events.ws_manager import alarm_ws_manager
 from app.modules.users.models import User
@@ -122,7 +122,7 @@ class EventService:
         return [self._to_read(e) for e in events]
 
     async def verify_event(
-        self, event_id: uuid.UUID, payload: AnnotatorVerifyRequest, actor: User
+        self, event_id: uuid.UUID, payload: EventVerifyRequest, actor: User
     ) -> EventRead:
         event = await self._get_or_404(event_id)
         event.verified_label = payload.verified_label

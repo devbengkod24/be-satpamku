@@ -27,9 +27,15 @@ class FakeAuditRepo:
 
 
 class FakeBillingRepo:
-    def __init__(self, cameras: list[Camera], cam_models: list[CameraModel]) -> None:
+    def __init__(
+        self,
+        cameras: list[Camera],
+        cam_models: list[CameraModel],
+        users: list[User] | None = None,
+    ) -> None:
         self.cameras = {c.id: c for c in cameras}
         self.cam_models = {cm.id: cm for cm in cam_models}
+        self.users = {u.id: u for u in (users or [])}
         self.invoices: dict[uuid.UUID, Invoice] = {}
         self.invoice_items: dict[uuid.UUID, list[InvoiceItem]] = {}
         self.payments: list[Payment] = []
@@ -58,6 +64,9 @@ class FakeBillingRepo:
     async def get_invoice_by_id(self, invoice_id: uuid.UUID) -> Invoice | None:
         return self.invoices.get(invoice_id)
 
+    async def get_user_by_id(self, user_id: uuid.UUID) -> User | None:
+        return None
+
     async def list_invoice_items(self, invoice_id: uuid.UUID) -> list[InvoiceItem]:
         return list(self.invoice_items.get(invoice_id, []))
 
@@ -76,6 +85,19 @@ class FakeBillingRepo:
         self, cm_ids: list[uuid.UUID]
     ) -> list[CameraModel]:
         return [cm for cm in self.cam_models.values() if cm.id in cm_ids]
+
+    async def get_user_by_id(self, user_id: uuid.UUID) -> User | None:
+        return self.users.get(user_id)
+
+    async def has_paid_invoice(
+        self, user_id: uuid.UUID, *, exclude_invoice_id: uuid.UUID | None = None
+    ) -> bool:
+        return any(
+            inv.user_id == user_id
+            and inv.status == InvoiceStatus.PAID
+            and inv.id != exclude_invoice_id
+            for inv in self.invoices.values()
+        )
 
     async def create_payment(self, payment: Payment) -> Payment:
         payment.id = payment.id or uuid.uuid4()
@@ -171,7 +193,7 @@ def test_checkout_mock_pay_and_manual_pay_rbac() -> None:
         paid_until=None,
     )
 
-    repo = FakeBillingRepo([cam], [cm])
+    repo = FakeBillingRepo([cam], [cm], [user])
     audit_repo = FakeAuditRepo()
     service = BillingService(repo, AuditLogService(audit_repo))  # type: ignore[arg-type]
 
@@ -184,34 +206,35 @@ def test_checkout_mock_pay_and_manual_pay_rbac() -> None:
 
         # 1. Quote & Checkout
         q_res = client.post(
-            "/billing/quote",
+            "/api/v1/billing/quote",
             json={"camera_ids": [str(cam.id)], "months": 1},
         )
         assert q_res.status_code == 200
         assert Decimal(q_res.json()["total"]) == Decimal("20000.00")
 
         chk_res = client.post(
-            "/billing/checkout",
+            "/api/v1/billing/checkout",
             json={"camera_ids": [str(cam.id)], "months": 1},
         )
         assert chk_res.status_code == 201
         inv1_id = chk_res.json()["id"]
         assert chk_res.json()["status"] == "unpaid"
 
-        # 2. Mock pay memperpanjang paid_until +30 hari
-        pay_res = client.post(f"/billing/invoices/{inv1_id}/mock-pay")
+        # 2. Mock pay memperpanjang paid_until +30 hari & kunci billing_anchor_day (Anniversary)
+        pay_res = client.post(f"/api/v1/billing/invoices/{inv1_id}/mock-pay")
         assert pay_res.status_code == 200
         assert pay_res.json()["provider"] == "mock"
         assert cm.paid_until is not None
         assert cm.paid_until > datetime.now(UTC) + timedelta(days=29)
+        assert user.billing_anchor_day == min(datetime.now(UTC).day, 28)
 
         # 3. Bayar ulang invoice yang sudah lunas ditolak (400)
-        dup_pay = client.post(f"/billing/invoices/{inv1_id}/mock-pay")
+        dup_pay = client.post(f"/api/v1/billing/invoices/{inv1_id}/mock-pay")
         assert dup_pay.status_code == 400
 
         # 4. Checkout invoice ke-2, tes manual-pay hanya untuk super_admin
         chk2 = client.post(
-            "/billing/checkout",
+            "/api/v1/billing/checkout",
             json={"camera_ids": [str(cam.id)], "months": 1},
         )
         inv2_id = chk2.json()["id"]
@@ -219,7 +242,7 @@ def test_checkout_mock_pay_and_manual_pay_rbac() -> None:
         current["user"] = admin_ops
         assert (
             client.post(
-                f"/admin/invoices/{inv2_id}/manual-pay",
+                f"/api/v1/admin/invoices/{inv2_id}/manual-pay",
                 json={"reason": "Transfer bank manual"},
             ).status_code
             == 403
@@ -227,7 +250,7 @@ def test_checkout_mock_pay_and_manual_pay_rbac() -> None:
 
         current["user"] = super_admin
         man_res = client.post(
-            f"/admin/invoices/{inv2_id}/manual-pay",
+            f"/api/v1/admin/invoices/{inv2_id}/manual-pay",
             json={"reason": "Bukti transfer BCA diverifikasi"},
         )
         assert man_res.status_code == 200

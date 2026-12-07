@@ -107,7 +107,7 @@ def test_worker_registry_heartbeat_and_offline_transition() -> None:
 
         # 1. Daftar worker-b (IdeaPad) & worker-c (Legion)
         r_b = client.post(
-            "/admin/workers",
+            "/api/v1/admin/workers",
             json={
                 "name": "worker-b",
                 "gpu_name": "RTX 2050",
@@ -121,7 +121,7 @@ def test_worker_registry_heartbeat_and_offline_transition() -> None:
         assert r_b.json()["status"] == "offline"
 
         r_c = client.post(
-            "/admin/workers",
+            "/api/v1/admin/workers",
             json={
                 "name": "worker-c",
                 "gpu_name": "RTX 5060",
@@ -134,7 +134,7 @@ def test_worker_registry_heartbeat_and_offline_transition() -> None:
 
         # 2. Duplikat nama ditolak (409) & user biasa ditolak (403)
         dup = client.post(
-            "/admin/workers",
+            "/api/v1/admin/workers",
             json={
                 "name": "worker-b",
                 "gpu_name": "RTX 2050",
@@ -146,7 +146,7 @@ def test_worker_registry_heartbeat_and_offline_transition() -> None:
         assert dup.status_code == 409
 
         current["user"] = normal_user
-        assert client.get("/admin/workers").status_code == 403
+        assert client.get("/api/v1/admin/workers").status_code == 403
         current["user"] = admin_ops
 
         # 3. Simulasi heartbeat worker-b masuk ke Redis -> jadi online & live metrics tampil
@@ -159,7 +159,7 @@ def test_worker_registry_heartbeat_and_offline_transition() -> None:
         }
         asyncio.run(sync_worker_heartbeats_once(repo, fake_redis))  # type: ignore[arg-type]
 
-        workers = client.get("/admin/workers").json()
+        workers = client.get("/api/v1/admin/workers").json()
         wb = next(w for w in workers if w["name"] == "worker-b")
         assert wb["status"] == "online"
         assert wb["live"]["running_cameras"] == 2
@@ -169,7 +169,7 @@ def test_worker_registry_heartbeat_and_offline_transition() -> None:
         fake_redis.hashes.pop(f"worker:{wb_id}:hb")
         asyncio.run(sync_worker_heartbeats_once(repo, fake_redis))  # type: ignore[arg-type]
 
-        workers_after = client.get("/admin/workers").json()
+        workers_after = client.get("/api/v1/admin/workers").json()
         wb_after = next(w for w in workers_after if w["name"] == "worker-b")
         assert wb_after["status"] == "offline"
         assert wb_after["live"] is None

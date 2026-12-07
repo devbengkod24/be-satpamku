@@ -222,7 +222,7 @@ def test_camera_flow_encryption_dependency_validation_and_proposals(monkeypatch)
 
         # 1. User 1 tambah kamera -> RTSP wajib terenkripsi & tersamarkan di response
         res = client.post(
-            "/cameras",
+            "/api/v1/cameras",
             json={
                 "name": "Gerbang Depan",
                 "rtsp_url": "rtsp://admin:rahasia123@192.168.1.50:554/stream1",
@@ -237,19 +237,19 @@ def test_camera_flow_encryption_dependency_validation_and_proposals(monkeypatch)
 
         # 2. User 2 tidak bisa akses kamera User 1
         current["user"] = user2
-        assert client.get(f"/cameras/{cam_id}").status_code == 403
+        assert client.get(f"/api/v1/cameras/{cam_id}").status_code == 403
 
         # 3. User 1 pilih suspect_attribution tanpa vadclip -> ditolak (400)
         current["user"] = user1
         bad_models = client.put(
-            f"/cameras/{cam_id}/models",
+            f"/api/v1/cameras/{cam_id}/models",
             json={"model_ids": [str(suspect_id)]},
         )
         assert bad_models.status_code == 400
 
         # 4. Pilih vadclip + suspect_attribution -> sukses
         ok_models = client.put(
-            f"/cameras/{cam_id}/models",
+            f"/api/v1/cameras/{cam_id}/models",
             json={"model_ids": [str(vad_id), str(suspect_id)]},
         )
         assert ok_models.status_code == 200
@@ -257,14 +257,14 @@ def test_camera_flow_encryption_dependency_validation_and_proposals(monkeypatch)
 
         # 5. Admin Ops tes koneksi (ffprobe + snapshot) & approve
         current["user"] = admin
-        test_res = client.post(f"/admin/cameras/{cam_id}/test")
+        test_res = client.post(f"/api/v1/admin/cameras/{cam_id}/test")
         assert test_res.status_code == 200
         assert test_res.json()["reachable"] is True
         assert test_res.json()["codec"] == "h264"
         assert test_res.json()["snapshot_base64"] == "ZmFrZWpwZWc="
 
         app_res = client.post(
-            f"/admin/cameras/{cam_id}/approve",
+            f"/api/v1/admin/cameras/{cam_id}/approve",
             json={"review_note": "Kamera statis & jelas"},
         )
         assert app_res.status_code == 200
@@ -272,7 +272,7 @@ def test_camera_flow_encryption_dependency_validation_and_proposals(monkeypatch)
 
         # 6. Admin usulkan zone_guard -> User 1 setujui -> zone_guard otomatis masuk camera_models
         prop_res = client.post(
-            f"/admin/cameras/{cam_id}/proposals",
+            f"/api/v1/admin/cameras/{cam_id}/proposals",
             json={"model_id": str(zone_id), "reason": "Ada pagar depan rawan panjat"},
         )
         assert prop_res.status_code == 201
@@ -280,7 +280,7 @@ def test_camera_flow_encryption_dependency_validation_and_proposals(monkeypatch)
 
         current["user"] = user1
         resp_res = client.post(
-            f"/cameras/{cam_id}/proposals/{prop_id}/respond",
+            f"/api/v1/cameras/{cam_id}/proposals/{prop_id}/respond",
             json={"decision": "approved"},
         )
         assert resp_res.status_code == 200

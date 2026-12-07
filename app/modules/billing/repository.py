@@ -44,6 +44,10 @@ class BillingRepository:
         res = await self.db.execute(select(Invoice).where(Invoice.id == invoice_id))
         return res.scalar_one_or_none()
 
+    async def get_user_by_id(self, user_id: uuid.UUID) -> User | None:
+        res = await self.db.execute(select(User).where(User.id == user_id))
+        return res.scalar_one_or_none()
+
     async def list_invoice_items(self, invoice_id: uuid.UUID) -> list[InvoiceItem]:
         res = await self.db.execute(
             select(InvoiceItem).where(InvoiceItem.invoice_id == invoice_id)
@@ -74,6 +78,22 @@ class BillingRepository:
             select(CameraModel).where(CameraModel.id.in_(cm_ids))
         )
         return list(res.scalars().all())
+
+    async def get_user_by_id(self, user_id: uuid.UUID) -> User | None:
+        res = await self.db.execute(select(User).where(User.id == user_id))
+        return res.scalar_one_or_none()
+
+    async def has_paid_invoice(
+        self, user_id: uuid.UUID, *, exclude_invoice_id: uuid.UUID | None = None
+    ) -> bool:
+        stmt = select(func.count(Invoice.id)).where(
+            Invoice.user_id == user_id,
+            Invoice.status == InvoiceStatus.PAID,
+        )
+        if exclude_invoice_id is not None:
+            stmt = stmt.where(Invoice.id != exclude_invoice_id)
+        res = await self.db.execute(stmt)
+        return (res.scalar() or 0) > 0
 
     async def create_payment(self, payment: Payment) -> Payment:
         self.db.add(payment)
